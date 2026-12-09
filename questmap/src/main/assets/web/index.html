@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Side Quest</title>
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<style>
+@font-face{font-family:Oswald;font-weight:600;src:url(fonts/oswald-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Oswald;font-weight:700;src:url(fonts/oswald-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:400;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:800;src:url(fonts/inter-latin-800-normal.woff2) format('woff2')}
+:root{
+  --panel:rgba(36,37,66,.95);--panel2:#2e3056;--ink:#f4f2ff;--mute:#b6b3d6;--line:rgba(255,255,255,.14);
+  --pink:#ee6aa7;--pink2:#f7a8cb;--cyan:#5fe0ff;--ok:#7ee0a3;--cardH:0px;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1633;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.fill{fill:currentColor;stroke:none}
+#map{position:absolute;inset:0}
+.maplibregl-ctrl-attrib{font-size:10px}
+.maplibregl-ctrl-top-right{top:calc(var(--st) + 4px)}
+
+/* HUD */
+.hud{position:absolute;top:calc(var(--st) + 12px);left:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;z-index:5;pointer-events:none}
+.hud>*{pointer-events:auto}
+.pill{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:999px;padding:7px 14px 7px 10px;box-shadow:0 4px 14px rgba(0,0,0,.35);font:700 18px/1 Oswald,sans-serif;letter-spacing:.04em}
+.pill .ic{color:var(--pink)}
+.chip{background:var(--panel);border-radius:10px;padding:7px 11px;font-size:13px;color:var(--mute);box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.chip b{color:var(--ink)}
+.eta{background:var(--panel);border-radius:12px;padding:8px 14px;font:600 17px/1 Oswald,sans-serif;letter-spacing:.05em;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35);white-space:nowrap}
+.eta .ic{color:var(--cyan);width:18px;height:18px}
+.eta small{font:500 12px Inter;color:var(--mute);letter-spacing:0}
+
+.fabs{position:absolute;right:12px;bottom:calc(var(--cardH) + 22px);display:flex;flex-direction:column;gap:10px;z-index:5;transition:bottom .25s}
+.fab{width:50px;height:50px;border-radius:16px;background:var(--panel);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.fab.main{background:var(--pink);color:#2a0f20}
+.fab.on{color:var(--cyan)}
+
+/* Mission card */
+.card{position:absolute;left:12px;right:12px;bottom:calc(var(--sb) + 12px);z-index:6;background:var(--panel);border-top:4px solid var(--pink);box-shadow:0 10px 30px rgba(0,0,0,.45);padding:16px 18px 14px;max-width:520px}
+.ctop{display:flex;align-items:center;gap:14px}
+.letter{width:52px;height:52px;flex:none;display:grid;place-items:center;font:700 28px/1 Oswald,sans-serif;color:#1c1830;background:var(--pink2)}
+.ctitle{margin:0;font:700 25px/1.05 Oswald,sans-serif;text-transform:uppercase;letter-spacing:.01em;flex:1;text-wrap:balance;overflow-wrap:anywhere}
+.nav{display:flex;align-items:center;gap:2px;color:var(--mute);font-size:13px}
+.nav button{width:36px;height:44px;display:grid;place-items:center}
+.reward{display:flex;align-items:center;gap:6px;margin:12px 0 2px;color:var(--ink);font-size:17px}
+.reward .hearts{display:flex;color:var(--pink)}
+.reward .hearts .ic{width:19px;height:19px}
+.reward .plus{color:var(--pink);font-weight:800}
+.note{margin:6px 0 0;font-size:17px;color:var(--ink);opacity:.92;overflow-wrap:anywhere;white-space:pre-line}
+.where{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);margin-top:14px;padding-top:12px;color:var(--mute)}
+.where .ic{width:19px;height:19px}
+.where .place{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.where .dist{font:700 17px/1 Oswald,sans-serif;color:var(--ink);letter-spacing:.03em;white-space:nowrap}
+.actions{display:flex;gap:8px;margin-top:12px}
+.btn{min-height:46px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:var(--panel2);font:600 16px/1 Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.btn.pink{background:var(--pink);color:#2a0f20}
+.btn.on{background:var(--cyan);color:#062430}
+.btn.grow{flex:1}
+.btn.ghost{background:transparent;border:1px solid var(--line)}
+.btn.danger{color:#ff8fa8}
+.card.here{border-top-color:var(--ok)}
+.card.here .dist{color:var(--ok)}
+.card.min .reward,.card.min .note,.card.min .actions{display:none}
+.card.min .where{margin-top:10px;padding-top:8px}
+.empty{text-align:center;padding:6px 0 2px}
+.empty h2{margin:0 0 4px;font:700 22px Oswald;text-transform:uppercase}
+.empty p{margin:0 0 12px;color:var(--mute)}
+
+/* Map pins */
+.qpin{position:relative;width:46px;height:56px;cursor:pointer}
+.qpin .body{position:absolute;left:5px;top:4px;width:36px;height:44px}
+.qpin .body svg.pinbg{position:absolute;inset:0;width:36px;height:44px}
+.qpin .body .ic{position:absolute;left:8px;top:7px;width:20px;height:20px;color:var(--pink2)}
+.qpin .badge{position:absolute;right:0;top:0;width:18px;height:18px;border-radius:50%;background:var(--pink);display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.qpin .badge .ic{width:11px;height:11px;color:#fff}
+.qpin.tracked .body{animation:bob 1.6s ease-in-out infinite}
+.qpin.tracked::after{content:"";position:absolute;left:3px;bottom:-6px;width:40px;height:14px;border-radius:50%;border:3px solid rgba(255,255,255,.9);box-shadow:0 0 0 2px rgba(238,106,167,.6)}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.me{width:34px;height:34px}
+.me svg{width:34px;height:34px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.blip{position:absolute;z-index:4;transform:translate(-50%,-50%);display:none;flex-direction:column;align-items:center;gap:2px;pointer-events:auto}
+.blip .ring{width:54px;height:54px;border-radius:50%;border:4px solid rgba(255,255,255,.95);border-right-color:rgba(255,255,255,.35);display:grid;place-items:center;background:rgba(27,22,51,.25)}
+.blip .ring .qpin{transform:scale(.8);pointer-events:none}
+.blip .d{white-space:nowrap;font:700 21px/1 Oswald,sans-serif;color:#fff;-webkit-text-stroke:1.5px #141226;paint-order:stroke;letter-spacing:.02em}
+
+/* Toasts & banners */
+.toast{position:absolute;left:12px;top:calc(var(--st) + 112px);z-index:20;background:var(--panel);border-left:5px solid var(--pink);padding:12px 16px;max-width:min(380px,calc(100% - 24px));box-shadow:0 10px 30px rgba(0,0,0,.45);transform:translateX(-120%);transition:transform .35s cubic-bezier(.2,.9,.2,1)}
+.toast.show{transform:none}
+.toast .k{font:600 13px Oswald;letter-spacing:.14em;color:var(--pink);text-transform:uppercase}
+.toast .t{font:700 21px/1.1 Oswald;text-transform:uppercase;margin-top:2px}
+.toast .s{color:var(--mute);font-size:14px;margin-top:2px}
+.toast .btn{margin-top:10px;min-height:40px}
+.passed{position:absolute;inset:0;z-index:40;display:none;place-items:center;background:radial-gradient(ellipse at center,rgba(20,14,40,.55),rgba(10,8,20,.85))}
+.passed.show{display:grid}
+.passed .pt{font:700 clamp(42px,13vw,84px)/.95 Oswald,sans-serif;text-transform:uppercase;text-align:center;color:#ffd36b;-webkit-text-stroke:2px #1b1028;paint-order:stroke;text-shadow:0 6px 0 #1b1028;animation:slam .5s cubic-bezier(.2,1.4,.4,1) both}
+.passed .ps{margin-top:14px;text-align:center;font:600 22px Oswald;letter-spacing:.05em;display:flex;gap:8px;align-items:center;justify-content:center;animation:fade .6s .35s both}
+.passed .ps .ic{color:var(--pink);width:24px;height:24px}
+.passed .pn{margin-top:4px;text-align:center;color:var(--mute);animation:fade .6s .5s both}
+@keyframes slam{from{transform:scale(2.4);opacity:0}}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}}
+
+/* Sheets */
+.scrim{position:absolute;inset:0;z-index:29;background:rgba(8,6,18,.5);display:none}
+.scrim.show{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:30;max-height:88%;overflow:auto;background:#22233f;border-top:4px solid var(--pink);padding:18px 18px calc(var(--sb) + 22px);transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.9,.2,1);max-width:640px;margin:0 auto;overscroll-behavior:contain}
+.sheet.show{transform:none}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.sh h2{margin:0;flex:1;font:700 26px/1 Oswald;text-transform:uppercase;letter-spacing:.02em}
+.x{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:var(--panel2)}
+label.f{display:block;margin:14px 0 6px;font-size:13px;color:var(--mute);font-weight:600}
+input[type=text],input[type=search],textarea{width:100%;background:#16172d;border:1px solid var(--line);border-radius:12px;color:var(--ink);font:16px Inter,sans-serif;padding:12px 14px}
+textarea{min-height:76px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.hearts-pick button{width:46px;height:46px;display:grid;place-items:center;border-radius:12px;background:#16172d;color:#5b5a85}
+.hearts-pick button.on{color:var(--pink)}
+.icons-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:8px}
+.icons-pick button{height:50px;border-radius:12px;background:#16172d;display:grid;place-items:center;color:var(--mute)}
+.icons-pick button.on{background:var(--pink);color:#2a0f20}
+.loc{display:flex;align-items:center;gap:10px;background:#16172d;border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--mute)}
+.loc.set{color:var(--ink);border-color:rgba(238,106,167,.6)}
+.loc .ic{color:var(--pink)}
+.results{margin-top:6px;border-radius:12px;overflow:hidden}
+.results button{display:block;width:100%;text-align:left;padding:11px 14px;background:#1b1c35;border-bottom:1px solid var(--line)}
+.results small{display:block;color:var(--mute);font-size:13px}
+.err{color:#ff8fa8;font-size:14px;margin-top:10px;min-height:1em}
+.seg{display:flex;background:#16172d;border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;min-height:42px;border-radius:9px;font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--panel2);color:var(--ink);box-shadow:inset 0 -2px 0 var(--pink)}
+.tabs{margin-bottom:12px}
+.qrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 4px;border-bottom:1px solid var(--line)}
+.qrow .qi{width:42px;height:42px;flex:none;display:grid;place-items:center;background:#16172d;color:var(--pink2);border-radius:10px}
+.qrow .qt{font:600 18px/1.15 Oswald;text-transform:uppercase;letter-spacing:.02em}
+.qrow small{display:block;color:var(--mute);font-size:13px}
+.qrow .qd{margin-left:auto;font:600 16px Oswald;white-space:nowrap;color:var(--ink)}
+.tag{font:600 10px Inter;letter-spacing:.06em;text-transform:uppercase;background:var(--panel2);color:var(--mute);padding:2px 6px;border-radius:6px;margin-left:6px;vertical-align:2px}
+.hint{color:var(--mute);font-size:14px;margin:10px 0 0}
+.menu .btn{width:100%;justify-content:flex-start;margin-bottom:8px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
+.sw button{width:56px;height:32px;border-radius:999px;background:#16172d;position:relative;border:1px solid var(--line)}
+.sw button::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--mute);transition:left .2s}
+.sw button.on{background:var(--pink)}
+.sw button.on::after{left:27px;background:#fff}
+.about{color:var(--mute);font-size:12px;margin-top:18px}
+.about a{color:var(--mute)}
+
+/* Pick-on-map mode */
+.cross{position:absolute;left:50%;top:50%;z-index:7;transform:translate(-50%,-100%);display:none;pointer-events:none}
+.pickbar{position:absolute;left:12px;right:12px;bottom:calc(var(--sb) + 12px);z-index:8;display:none;background:var(--panel);border-top:4px solid var(--cyan);padding:14px;max-width:520px}
+.pickbar p{margin:0 0 10px;font:600 18px Oswald;text-transform:uppercase;letter-spacing:.03em}
+body.picking .cross,body.picking .pickbar{display:block}
+body.picking .card,body.picking .fabs,body.picking .blip,body.picking .eta{display:none!important}
+@media (min-width:700px){.card,.pickbar{right:auto;width:480px}}
+@media (prefers-reduced-motion:reduce){.qpin.tracked .body,.passed .pt,.passed .ps,.passed .pn{animation:none}.toast,.sheet{transition:none}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="hud">
+  <div class="pill" id="heartsPill" title="Hearts earned"></div>
+  <div class="eta" id="eta" hidden></div>
+  <div class="chip" id="status" hidden></div>
+</div>
+<div class="blip" id="blip"></div>
+
+<div class="fabs">
+  <button class="fab" id="bList" aria-label="Missions"></button>
+  <button class="fab" id="bSet" aria-label="Settings"></button>
+  <button class="fab" id="bLoc" aria-label="Follow my location"></button>
+  <button class="fab main" id="bAdd" aria-label="New mission"></button>
+</div>
+
+<section class="card" id="card" aria-live="polite"></section>
+
+<div class="toast" id="toast"></div>
+<div class="passed" id="passed"></div>
+
+<div class="cross" id="cross"></div>
+<div class="pickbar">
+  <p>Move the map to the spot</p>
+  <div class="row"><button class="btn pink grow" id="pickOk">Use this spot</button><button class="btn" id="pickNo">Cancel</button></div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<section class="sheet" id="sEdit" aria-label="Mission editor">
+  <div class="sh"><h2 id="eHead">New mission</h2><button class="x" data-close aria-label="Close"></button></div>
+  <label class="f" for="eTitle">Mission</label>
+  <input type="text" id="eTitle" maxlength="60" placeholder="Pick up the dry cleaning" autocomplete="off">
+  <label class="f" for="eNote">Details</label>
+  <textarea id="eNote" maxlength="240" placeholder="The blue dress. Ticket's in the glovebox."></textarea>
+  <label class="f" for="eFrom">From</label>
+  <input type="text" id="eFrom" maxlength="24" placeholder="Who's asking" autocomplete="off">
+  <label class="f">Reward</label>
+  <div class="row hearts-pick" id="eHearts"></div>
+  <label class="f">Icon</label>
+  <div class="icons-pick" id="eIcons"></div>
+  <label class="f">Location</label>
+  <div class="loc" id="eLoc"></div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn grow" id="eHere">Here</button>
+    <button class="btn grow" id="ePick">Pick on map</button>
+  </div>
+  <input type="search" id="eSearch" placeholder="Search a place or address" style="margin-top:8px" autocomplete="off">
+  <div class="results" id="eResults"></div>
+  <div class="err" id="eErr"></div>
+  <div class="row" style="margin-top:6px">
+    <button class="btn pink grow" id="eSave">Add mission</button>
+    <button class="btn danger" id="eDel" hidden>Delete</button>
+  </div>
+</section>
+
+<section class="sheet" id="sList" aria-label="Missions">
+  <div class="sh"><h2>Missions</h2><button class="x" data-close aria-label="Close"></button></div>
+  <div class="seg tabs" id="lTabs"><button data-tab="active" class="on">Active</button><button data-tab="done">Completed</button></div>
+  <div id="lBody"></div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn grow" id="lImport">Import mission</button>
+    <button class="btn pink grow" id="lNew">New mission</button>
+  </div>
+</section>
+
+<section class="sheet" id="sImport" aria-label="Import a mission">
+  <div class="sh"><h2>Import mission</h2><button class="x" data-close aria-label="Close"></button></div>
+  <p class="hint" style="margin-top:0">Paste the message someone sent you. It contains a code starting with SQ1.</p>
+  <textarea id="iText" placeholder="Paste here"></textarea>
+  <div class="err" id="iErr"></div>
+  <div class="row"><button class="btn grow" id="iPaste">Paste</button><button class="btn pink grow" id="iGo">Add mission</button></div>
+</section>
+
+<section class="sheet" id="sShare" aria-label="Send a mission">
+  <div class="sh"><h2>Send mission</h2><button class="x" data-close aria-label="Close"></button></div>
+  <p class="hint" style="margin-top:0">Send this message. They open Side Quest, tap Missions, Import, and paste it.</p>
+  <textarea id="shText" readonly style="min-height:130px"></textarea>
+  <div class="row" style="margin-top:10px"><button class="btn pink grow" id="shCopy">Copy message</button></div>
+</section>
+
+<section class="sheet menu" id="sMenu" aria-label="Mission options">
+  <div class="sh"><h2 id="mHead">Mission</h2><button class="x" data-close aria-label="Close"></button></div>
+  <button class="btn" id="mEdit"></button>
+  <button class="btn" id="mShare"></button>
+  <button class="btn" id="mDone"></button>
+  <button class="btn danger" id="mDel"></button>
+</section>
+
+<section class="sheet" id="sSet" aria-label="Settings">
+  <div class="sh"><h2>Settings</h2><button class="x" data-close aria-label="Close"></button></div>
+  <label class="f">Map</label>
+  <div class="seg" data-set="theme"><button data-v="auto">Auto</button><button data-v="day">Day</button><button data-v="night">Night</button></div>
+  <label class="f">Getting there</label>
+  <div class="seg" data-set="travel"><button data-v="foot">Walk</button><button data-v="bike">Bike</button><button data-v="car">Drive</button></div>
+  <label class="f">Distance</label>
+  <div class="seg" data-set="units"><button data-v="mi">Miles</button><button data-v="km">Kilometres</button></div>
+  <div class="sw"><span>Sounds</span><button data-sw="sound" aria-label="Sounds"></button></div>
+  <div class="sw" id="awakeRow"><span>Keep screen on</span><button data-sw="awake" aria-label="Keep screen on"></button></div>
+  <div class="sw"><span>Total hearts: <b id="sHearts">0</b></span><button class="btn ghost" id="sReset" style="width:auto;height:40px;min-height:40px">Reset</button></div>
+  <p class="about">Map data &copy; OpenStreetMap contributors, tiles by OpenFreeMap / OpenMapTiles. Search by Photon (Komoot). Routes by FOSSGIS OSRM.</p>
+</section>
+
+<script src="lib/maplibre-gl.js"></script>
+<script src="mapstyle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

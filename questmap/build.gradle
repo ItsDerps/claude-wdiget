@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'uk.dnm.sidequest'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'uk.dnm.sidequest'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // Same fixed key as the widget, so each new build installs over the old one
+    signingConfigs {
+        fixed {
+            storeFile file('../app/widget.keystore')
+            storePassword 'claudewidget'
+            keyAlias 'widget'
+            keyPassword 'claudewidget'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.fixed }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources {
+        noCompress 'woff2', 'js', 'css', 'html'
+    }
+}

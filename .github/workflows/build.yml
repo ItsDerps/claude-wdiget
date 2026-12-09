@@ -15,11 +15,17 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle assembleDebug --no-daemon
-      - run: cp app/build/outputs/apk/debug/app-debug.apk ClaudeWidget.apk
+      - run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ClaudeWidget.apk
+          cp questmap/build/outputs/apk/debug/questmap-debug.apk SideQuest.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ClaudeWidget
           path: ClaudeWidget.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SideQuest
+          path: SideQuest.apk
       - name: Publish as a release (easy phone download)
         uses: softprops/action-gh-release@v2
         with:
@@ -27,5 +33,12 @@ jobs:
           name: Claude Widget
           files: ClaudeWidget.apk
           make_latest: true
+      - name: Publish Side Quest as its own release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sidequest
+          name: Side Quest (map missions)
+          files: SideQuest.apk
+          make_latest: false
     permissions:
       contents: write
